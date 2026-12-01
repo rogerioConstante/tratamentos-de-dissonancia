@@ -17,7 +17,7 @@
     <meta charset="UTF-8">
     <meta name="author" content="Rogério Tavares Constante" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exercícios de Tratamento de Dissonâncias - v26.10.23.2</title>
+    <title>Exercícios de Tratamento de Dissonâncias - v26.11.30.1</title>
 
     <!-- BIBLIOTECAS -->
     <script src="./libs/vexflow.js"></script>
@@ -136,7 +136,7 @@
 <div class="container">
     <div class="header">
         <h1>🎵 <span>Tratamentos de Dissonância</span> 🎵</h1>
-        <div class="subtitle">Prof. Rogério Tavares Constante — v26.10.23.2</div>
+        <div class="subtitle">Prof. Rogério Tavares Constante — v26.11.30.1</div>
     </div>
 
     <!-- ── ABAS DE MODO ── -->
@@ -144,6 +144,7 @@
         <button class="mode-tab active" id="tab-estudo" onclick="setModo('estudo')">📖 Estudo</button>
         <button class="mode-tab" id="tab-treino" onclick="setModo('treino')">🏋️ Treino</button>
         <button class="mode-tab" id="tab-desafio" onclick="setModo('desafio')">🏆 Desafio</button>
+        <button class="mode-tab" id="tab-ditado" onclick="setModo('ditado')">🎧 Ditado</button>
     </div>
 
     <!-- ── CONFIG COMUM (nome, instrumento, clave) ── -->
@@ -248,6 +249,39 @@
         </div>
         <button class="success" id="desafio-start-btn">▶ INICIAR DESAFIO</button>
         <button id="desafio-reset-btn" style="display:none;">⏹ ABANDONAR</button>
+    </div>
+
+    <!-- ── CONFIG MODO DITADO ── -->
+    <div id="ditado-config" class="config-panel" style="display:none;">
+        <div class="config-group" title="Quantidade de questões de cada espécie (total entre 1 e 20). As questões são embaralhadas.">
+            <label>🎼 Questões por espécie:</label>
+            <label style="display:flex; align-items:center; gap:4px; font-weight:normal; color:#e0e0e0;">2ª
+                <input type="number" class="ditado-qtd-esp" data-especie="2" min="0" max="20" step="1" value="2" style="width:58px;"></label>
+            <label style="display:flex; align-items:center; gap:4px; font-weight:normal; color:#e0e0e0;">3ª
+                <input type="number" class="ditado-qtd-esp" data-especie="3" min="0" max="20" step="1" value="2" style="width:58px;"></label>
+            <label style="display:flex; align-items:center; gap:4px; font-weight:normal; color:#e0e0e0;">4ª
+                <input type="number" class="ditado-qtd-esp" data-especie="4" min="0" max="20" step="1" value="2" style="width:58px;"></label>
+            <label style="display:flex; align-items:center; gap:4px; font-weight:normal; color:#e0e0e0;">5ª
+                <input type="number" class="ditado-qtd-esp" data-especie="5" min="0" max="20" step="1" value="2" style="width:58px;"></label>
+            <span id="ditado-total" style="font-weight:bold; color:#e0e0e0;">Total: 8</span>
+        </div>
+        <div class="config-group">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="ditado-auto"> Tocar automaticamente
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; font-weight:normal; color:#e0e0e0;">Repetições
+                <input type="number" id="ditado-reps" min="1" max="5" step="1" value="2" style="width:50px;"></label>
+            <label style="display:flex; align-items:center; gap:6px; font-weight:normal; color:#e0e0e0;" title="Pausa entre as repetições de uma questão. Na troca de questão, soma-se um tempo extra de 3 s.">Pausa entre repetições
+                <input type="range" id="ditado-pausa" min="1" max="10" step="1" value="3" style="width:120px;">
+                <span id="ditado-pausa-valor" style="min-width:34px;">3 s</span></label>
+            <span id="ditado-tempo" style="color:#e0e0e0;" title="Tempo previsto do ditado automático: anúncios, execuções, repetições e pausas (sem contar pausas manuais).">⏱ Duração: —</span>
+        </div>
+        <button class="success" id="ditado-start-btn">▶ INICIAR DITADO</button>
+        <button class="secondary" id="ditado-pausa-btn" style="display:none;">⏸ PAUSAR</button>
+        <button class="secondary" id="ditado-parar-btn" style="display:none;">⏹ PARAR AUTOMÁTICO</button>
+        <button id="ditado-respostas-btn" disabled>📋 RESPOSTAS</button>
+        <button id="ditado-pdf-btn" disabled>📄 PDF</button>
+        <span style="font-size:12px; color:#9a9a9a;">Somente questões auditivas, sem respostas durante o ditado.</span>
     </div>
 
     <div class="main-content">
@@ -724,7 +758,7 @@ async function playScoreTone(cantus, contraponto) {
                 }
                 tCP0 += dur;
             });
-            return;
+            return Math.max(tC0, tCP0);
         }
 
         if (isSampler(instrumentType)) {
@@ -732,7 +766,7 @@ async function playScoreTone(cantus, contraponto) {
             const sobrepor = INSTRUMENTOS_AMOSTRAS[instrumentType].sobreposicao || 0;
             if (!smp || !smp.loaded) {
                 setAudioStatus("⏳ Aguarde — amostras ainda carregando...", true);
-                return;
+                return 0;
             }
             let tC = 0;
             (cantus || []).forEach(n => {
@@ -750,7 +784,7 @@ async function playScoreTone(cantus, contraponto) {
                 }
                 tCP += dur;
             });
-            return;
+            return Math.max(tC, tCP) + sobrepor;
         }
 
         synthCantus.set({ harmonicity: 3, modulationIndex: 4 });
@@ -769,13 +803,16 @@ async function playScoreTone(cantus, contraponto) {
             }
             tCP += dur;
         });
+        return Math.max(tC, tCP);
     } catch (e) {
         console.warn('Tone.js playback falhou:', e);
         setAudioStatus("⚠️ Clique novamente para ativar o áudio", true);
+        return 0;
     }
 }
 
-async function playScore(cantus, contraponto) { await playScoreTone(cantus, contraponto); }
+// devolve a duração da execução em segundos (0 se nada foi tocado)
+async function playScore(cantus, contraponto) { return await playScoreTone(cantus, contraponto); }
 
 // ==================== CONFIGURAÇÕES GLOBAIS ====================
 const tratamentosPorEspecie = {
@@ -813,6 +850,57 @@ function setOpcionaisTravados(travar) {
     if (av) av.textContent = travar
         ? '🔒 Travado durante o Desafio.'
         : 'Só entram nas questões (e nas alternativas) da 5ª espécie se marcados — inclusive no Desafio.';
+}
+
+// ==================== PROBABILIDADE DOS TRATAMENTOS (por espécie) ====================
+// Percentuais usados no sorteio das questões (Treino, Desafio e Ditado). O modo Estudo usa o tratamento escolhido.
+const PESOS_TRATAMENTOS = {
+    2: { 'Nota de passagem': 50, 'Bordadura Inferior': 25, 'Bordadura Superior': 25 },
+    3: { 'Cambiata': 20, 'Bordadura dupla': 20, 'Grupo de notas de passagem': 20,
+         'Nota de passagem': 10, 'Bordadura': 10, 'Nota de passagem acentuada': 10, 'Bordadura acentuada': 10 },
+    4: { 'Suspensão': 40, 'Retardo': 40, 'Nota de passagem': 10, 'Bordadura Superior': 5, 'Bordadura Inferior': 5 },
+    5: { 'Suspensão com resolução interrompida': 15, 'Retardo com resolução interrompida': 15,
+         'Cambiata': 10, 'Bordadura dupla': 10, 'Grupo de notas de passagem': 10,
+         // os 40% restantes divididos igualmente entre as demais alternativas
+         'Nota de passagem': 40/6, 'Bordadura': 40/6, 'Nota de passagem acentuada': 40/6,
+         'Bordadura acentuada': 40/6, 'Suspensão': 40/6, 'Retardo': 40/6 }
+};
+const PESO_OPCIONAL_5 = 15; // cada tratamento opcional marcado (5ª espécie); os demais são reduzidos proporcionalmente
+function pesosTratamentos(especie) {
+    const base = PESOS_TRATAMENTOS[especie] || {};
+    const pesos = {};
+    if (especie !== 5) { Object.assign(pesos, base); return pesos; }
+    const opcionais = Object.keys(TRATAMENTOS_OPCIONAIS_5).filter(t => tratamentoPermitido(t, 5));
+    const fator = (100 - PESO_OPCIONAL_5 * opcionais.length) / 100;
+    for (const t in base) pesos[t] = base[t] * fator;
+    opcionais.forEach(t => { pesos[t] = PESO_OPCIONAL_5; });
+    return pesos;
+}
+// Sorteio por cotas: o número de questões de cada tratamento segue a proporção o mais de perto possível
+// (maiores restos; empates decididos ao acaso) e a ordem final é embaralhada.
+function sortearTratamentosPorCota(especie, n) {
+    if (n <= 0) return [];
+    const pesos = pesosTratamentos(especie);
+    const nomes = embaralhar(Object.keys(pesos));
+    const total = nomes.reduce((s, t) => s + pesos[t], 0);
+    const cotas = nomes.map(t => {
+        const exato = n * pesos[t] / total;
+        return { t, qtd: Math.floor(exato), resto: exato - Math.floor(exato) };
+    });
+    let faltam = n - cotas.reduce((s, c) => s + c.qtd, 0);
+    [...cotas].sort((a, b) => b.resto - a.resto).slice(0, faltam).forEach(c => c.qtd++);
+    const lista = [];
+    cotas.forEach(c => { for (let i = 0; i < c.qtd; i++) lista.push(c.t); });
+    return embaralhar(lista);
+}
+// Sorteio de um único tratamento pelos mesmos pesos (usado como substituto quando a geração falha)
+function sortearTratamentoPonderado(especie) {
+    const pesos = pesosTratamentos(especie);
+    const nomes = Object.keys(pesos);
+    const total = nomes.reduce((s, t) => s + pesos[t], 0);
+    let r = Math.random() * total;
+    for (const t of nomes) { r -= pesos[t]; if (r <= 0) return t; }
+    return nomes[nomes.length - 1];
 }
 
 const tratamentosGeraveis = {
@@ -952,6 +1040,8 @@ let desafioPausado = false;
 let desafioQuestaoAtual = 0;
 let desafioQuestoesFase = [];
 let desafioSeed = 0;
+let desafioAvancando = false;    // true entre o fim de uma fase e o início da seguinte
+let desafioFimFaseTimeout = null; // avanço automático após a última questão da fase
 
 // ==================== LÓGICA MUSICAL ====================
 function isConsonant(semitones) {
@@ -1085,10 +1175,43 @@ function gerarParValido(tratamento, isUpperVoice, maxTentativas = 20) {
             }
         }
         if (Array.isArray(contraponto) && contraponto.length > 0) {
+            // Descarta pares que o corretor recusaria (ex.: 5ªs ocultas, paralelas entre a
+            // 1ª mínima e a resolução). Assim exemplos, análises e soluções seguem as mesmas regras.
+            if (!parAprovadoPeloCorretor(tratamento, cantus, contraponto, isUpperVoice)) continue;
             return { success: true, cantus, contraponto };
         }
     }
     return { success: false };
+}
+// Ritmo-modelo de um contraponto gerado (null se não for possível identificar)
+function ritmoDoContraponto(cp, sp) {
+    if (sp === 3) {
+        const d = cp.map(n => n.duration), len = d.length;
+        if (len===5 && d[0]==='q' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='w') return 'a';
+        if (len===6 && d[0]==='hr' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='q' && d[5]==='h') return 'b';
+        if (len===5 && d[0]==='qr' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='w') return 'c';
+        if (len===7 && d[0]==='qr' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='q' && d[5]==='q' && d[6]==='h') return 'd';
+        return null;
+    }
+    if (sp === 4) return cp._ritmoModelo || 'np';
+    if (sp === 5) return cp._ritmoModelo5 || cp._ritmoModelo || '5c';
+    return '';
+}
+// Passa o par gerado pelo mesmo corretor usado nas respostas dos alunos
+function parAprovadoPeloCorretor(tratamento, cantus, contraponto, isUpperVoice) {
+    const sp = currentSpecies;
+    const cp = contraponto.map(n => ({ note: n.note, duration: n.duration }));
+    const cpAbaixo = isUpperVoice; // cantus em cima → contraponto embaixo
+    const rm = ritmoDoContraponto(contraponto, sp);
+    let r = null;
+    try {
+        if (sp === 2)      r = analisarContraponto2aEspecie(cp, cantus, tratamento, cpAbaixo);
+        else if (sp === 3) { if (!rm) return true; r = analisarContraponto3aEspecie(cp, cantus, tratamento, rm, cpAbaixo); }
+        else if (sp === 4) r = analisarContraponto4aEspecie(cp, cantus, tratamento, rm, cpAbaixo);
+        else if (sp === 5) r = analisarContraponto5aEspecie(cp, cantus, tratamento, rm, cpAbaixo);
+        else return true;
+    } catch (e) { return true; } // validador não se aplica: mantém o comportamento anterior
+    return !!(r && r.ok);
 }
 // ==================== 3ª ESPÉCIE — GERAÇÃO ====================
 // Helpers
@@ -1742,23 +1865,7 @@ function analisarContraponto3aEspecie(userCP, cantus, tratamentoEsperado, ritmoM
     return { ok: true };
 }
 // ==================== 4ª ESPÉCIE — GERAÇÃO ====================
-function sortearTratamento4aEspecie() {
-    const r = Math.random() * 100;
-    let tratamento;
-
-    if (r < 55) {
-        tratamento = 'Suspensão';
-    } else if (r < 80) {
-        tratamento = 'Retardo';
-    } else if (r < 90) {
-        tratamento = 'Nota de passagem';
-    } else if (r < 96) {
-        tratamento = 'Bordadura Inferior';
-    } else {
-        tratamento = 'Bordadura Superior';
-    }
-    return tratamento
-}
+function sortearTratamento4aEspecie() { return sortearTratamentoPonderado(4); }
 function gerarContraponto4aEspecie(tratamento, cantusNotes, isUpperVoice) {
     if (!cantusNotes || cantusNotes.length < 2) return null;
     const cf1 = cantusNotes[0].note;
@@ -2386,21 +2493,7 @@ function validarRespostaEscrita(q) {
     }
 }
 // ==================== 5ª ESPÉCIE — GERAÇÃO ====================
-function sortearTratamento5aEspecie() {
-    const pesos = [
-        ['Nota de passagem', 8], ['Bordadura', 6], ['Cambiata', 4],
-        ['Bordadura dupla', 4], ['Grupo de notas de passagem', 4],
-        ['Nota de passagem acentuada', 5], ['Bordadura acentuada', 5],
-        ['Suspensão', 6], ['Retardo', 5],
-        ['Suspensão com resolução interrompida', 4], ['Retardo com resolução interrompida', 4],
-        ['Apojatura', 5], ['Antecipação', 5], ['Escapada', 5]
-    ];
-    const pesosAtivos = pesos.filter(([t]) => tratamentoPermitido(t, 5));
-    const total = pesosAtivos.reduce((s,[,p]) => s+p, 0);
-    let r = Math.random() * total;
-    for (const [t,p] of pesosAtivos) { r -= p; if (r <= 0) return t; }
-    return pesosAtivos[pesosAtivos.length-1][0];
-}
+function sortearTratamento5aEspecie() { return sortearTratamentoPonderado(5); }
 
 const RITMOS_5ESP = {
     'Nota de passagem':              ['5a','5c','a','b','c','d'],
@@ -3118,30 +3211,38 @@ function gerarInstrucao5aEspecie(tratamento, rm) {
     return instrucoes[tratamento] || '';
 }
 // ==================== GERAÇÃO DE QUESTÕES ====================
+// Gera um par (cantus + contraponto) inédito para o tratamento; se não conseguir, tenta outros tratamentos
+// sorteados pelos mesmos pesos, para que a quantidade de questões pedida seja respeitada.
+function gerarParUnico(tratamento, assinaturasUsadas, soCantus = false) {
+    const candidatos = [tratamento];
+    for (let k = 0; k < 4; k++) candidatos.push(sortearTratamentoPonderado(currentSpecies));
+    for (const trat of candidatos) {
+        for (let t = 0; t < 40; t++) {
+            const isUpperVoice = Math.random() > 0.5;
+            const tentativa = gerarParValido(trat, isUpperVoice, 20);
+            if (!tentativa.success) continue;
+            const { cantus, contraponto } = tentativa;
+            const sig = soCantus ? cantus.map(n => n.note).join('|')
+                                 : cantus.map(n => n.note).join('|') + '||' + contraponto.map(n => n.note).join('|');
+            if (assinaturasUsadas.has(sig)) continue;
+            assinaturasUsadas.add(sig);
+            if (trat !== tratamento) console.warn(`⚠️ "${tratamento}" não foi gerado; substituído por "${trat}"`);
+            return { ...tentativa, isUpperVoice, tratamento: trat };
+        }
+    }
+    return null;
+}
 function generateQuestions(qtdA = 4, qtdB = 4, qtdC = 4) {
-    const tratamentos = tratamentosAtivos(currentSpecies);
-    const tratamentosParaGerar = currentSpecies === 4
-        ? Array.from({length: qtdA + qtdB + qtdC}, () => sortearTratamento4aEspecie())
-        : currentSpecies === 5
-        ? Array.from({length: qtdA + qtdB + qtdC}, () => sortearTratamento5aEspecie())
-        : embaralhar(tratamentosAtivos(currentSpecies, tratamentosGeraveis[currentSpecies]));
+    // sorteio por cotas, separado para cada tipo de questão
+    const listaA = sortearTratamentosPorCota(currentSpecies, qtdA);
+    const listaB = sortearTratamentosPorCota(currentSpecies, qtdB);
+    const listaC = sortearTratamentosPorCota(currentSpecies, qtdC);
     const tipoA = [], tipoB = [], tipoC = [];
     const assinaturasUsadas = new Set();
 
     for (let i = 0; i < qtdA; i++) {
-        const tratamento = tratamentosParaGerar[i % tratamentosParaGerar.length];
-        let parA = null;
-        for (let t = 0; t < 40; t++) {
-            const isUpperVoice = Math.random() > 0.5;
-            const tentativa = gerarParValido(tratamento, isUpperVoice, 20);
-            if (!tentativa.success) continue;
-            const { cantus, contraponto } = tentativa;
-            const sig = cantus.map(n => n.note).join('|') + '||' + contraponto.map(n => n.note).join('|');
-            if (assinaturasUsadas.has(sig)) continue;
-            assinaturasUsadas.add(sig);
-            parA = { ...tentativa, isUpperVoice };
-            break;
-        }
+        const parA = gerarParUnico(listaA[i], assinaturasUsadas);
+        const tratamento = parA ? parA.tratamento : listaA[i];
         if (!parA) { console.warn(`⚠️ Pulando questão tipo A para tratamento "${tratamento}"`); }
         else {
             tipoA.push({
@@ -3159,19 +3260,8 @@ function generateQuestions(qtdA = 4, qtdB = 4, qtdC = 4) {
         }
     }
     for (let i = 0; i < qtdB; i++) {
-        const tratamento = tratamentosParaGerar[i % tratamentosParaGerar.length];
-        let parB = null;
-        for (let t = 0; t < 40; t++) {
-            const isUpperVoice = Math.random() > 0.5;
-            const tentativa = gerarParValido(tratamento, isUpperVoice, 20);
-            if (!tentativa.success) continue;
-            const { cantus, contraponto } = tentativa;
-            const sig = cantus.map(n => n.note).join('|') + '||' + contraponto.map(n => n.note).join('|');
-            if (assinaturasUsadas.has(sig)) continue;
-            assinaturasUsadas.add(sig);
-            parB = { ...tentativa, isUpperVoice };
-            break;
-        }
+        const parB = gerarParUnico(listaB[i], assinaturasUsadas);
+        const tratamento = parB ? parB.tratamento : listaB[i];
         if (!parB) { console.warn(`⚠️ Pulando questão tipo B para tratamento "${tratamento}"`); }
         else {
             tipoB.push({
@@ -3191,27 +3281,12 @@ function generateQuestions(qtdA = 4, qtdB = 4, qtdC = 4) {
         }
     }
 
-    const tratamentosC = tratamentos.filter(t => t !== 'Sem Dissonâncias');
     for (let i = 0; i < qtdC; i++) {
-        const tratamentoC = tratamentosC[i % tratamentosC.length];
-        let parValido = null;
-        for (let t = 0; t < 40; t++) {
-            const isUpperC = Math.random() > 0.5;
-            const testPar = gerarParValido(tratamentoC, isUpperC, 20);
-            if (!testPar.success) continue;
-            const sigC = testPar.cantus.map(n => n.note).join('|');
-            if (assinaturasUsadas.has(sigC)) continue;
-            assinaturasUsadas.add(sigC);
-            parValido = { isUpperVoice: isUpperC, cantus: testPar.cantus };
-            break;
-        }
-        if (!parValido) { console.warn(`⚠️ Pulando questão do tipo C com tratamento "${tratamentoC}"`); continue; }
-
-        let contrapontoEsperado = null;
-        try {
-            const parSol = gerarParValido(tratamentoC, parValido.isUpperVoice, 10);
-            if (parSol.success) contrapontoEsperado = parSol.contraponto;
-        } catch(e) {}
+        const parC = gerarParUnico(listaC[i], assinaturasUsadas, true);
+        const tratamentoC = parC ? parC.tratamento : listaC[i];
+        if (!parC) { console.warn(`⚠️ Pulando questão do tipo C com tratamento "${tratamentoC}"`); continue; }
+        const parValido = { isUpperVoice: parC.isUpperVoice, cantus: parC.cantus };
+        const contrapontoEsperado = parC.contraponto; // mesma solução do cantus da questão
 
         let enunciado3;
         let ritmoModelo3 = '';
@@ -3253,6 +3328,7 @@ function generateQuestions(qtdA = 4, qtdB = 4, qtdC = 4) {
     }
 
     let all = [...tipoA, ...tipoB, ...tipoC];
+    all.forEach(q => { q.especie = currentSpecies; }); // cada questão guarda a sua espécie (fases mistas do Desafio)
     for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
     return all;
 }
@@ -3286,8 +3362,8 @@ function drawBlankScore(cantusPosition, cantusClef, contraClef = null) {
         }
     } catch(e) { console.error('❌ Erro ao desenhar partitura vazia:', e); }
 }
-function drawScore(cantus, contraponto, cantusPosition = 'superior', cantusClef = 'treble', contraClef = null) {
-    const canvas = document.getElementById('notation-canvas');
+function drawScore(cantus, contraponto, cantusPosition = 'superior', cantusClef = 'treble', contraClef = null, canvasDestino = null) {
+    const canvas = canvasDestino || document.getElementById('notation-canvas');
     if (!canvas) return;
     try {
         const duracaoMap = { 'w':4, 'h':2, 'q':1, '8':0.5, 'hr':2, 'qr':1, 'hd':3, 'wr':4, '8r':0.5, 'hdr':3 };
@@ -3560,12 +3636,14 @@ function updateNextButtonText() {
     
     if (q && q.tipo === 'c' && !questionAnswered) {
         nextBtn.innerHTML = '✔ Validar contraponto';
+    } else if (currentModo === 'desafio' && currentQuestionIndex === questions.length - 1) {
+        nextBtn.innerHTML = '⏭ Próxima fase';
     } else {
         nextBtn.innerHTML = '⏩ Próxima';
     }
 }
 function handleNextOrValidate() {
-    if (questionAnswered && currentQuestionIndex === questions.length - 1) return;
+    if (currentModo !== 'desafio' && questionAnswered && currentQuestionIndex === questions.length - 1) return;
     const q = questions[currentQuestionIndex];
     
     if (q && q.tipo === 'c' && !questionAnswered) {
@@ -3615,6 +3693,18 @@ function handleNextOrValidate() {
         
         const nextBtnTmp = document.getElementById('next-btn');
         if (nextBtnTmp) nextBtnTmp.disabled = true;
+        // Desafio: o relógio não corre enquanto o contraponto é tocado antes da correção
+        const congelarRelogio = currentModo === 'desafio' && !desafioPausado;
+        const pausarBtn = document.getElementById('desafio-pausar-btn');
+        if (congelarRelogio) { desafioPausado = true; if (pausarBtn) pausarBtn.disabled = true; }
+        let relogioLiberado = !congelarRelogio;
+        const liberarRelogio = () => {
+            if (relogioLiberado) return;
+            relogioLiberado = true;
+            if (pausarBtn) pausarBtn.disabled = false;
+            if (desafioAtivo) desafioPausado = false;
+        };
+        if (congelarRelogio) setTimeout(liberarRelogio, 20000); // salvaguarda: se o áudio travar, o relógio volta a correr
         activateAudio().then(() => {
             playScore(q.cantus, userContraponto).then(() => {
                 const durTotal = userContraponto.reduce((s, n) => {
@@ -3622,12 +3712,13 @@ function handleNextOrValidate() {
                     return s + (dm[n.duration] || 1000);
                 }, 0);
                 setTimeout(() => {
+                    liberarRelogio();
                     if (nextBtnTmp) nextBtnTmp.disabled = false;
                     validarRespostaEscrita(q);
                     updateNextButtonText();
                 }, durTotal + 300);
-            });
-        });
+            }).catch(e => { liberarRelogio(); if (nextBtnTmp) nextBtnTmp.disabled = false; console.warn(e); });
+        }).catch(e => { liberarRelogio(); if (nextBtnTmp) nextBtnTmp.disabled = false; console.warn(e); });
         return;
     }
     
@@ -3657,6 +3748,8 @@ function handleNextOrValidate() {
 function renderCurrentQuestion() {
     if (!questions.length || currentQuestionIndex >= questions.length) return;
     const q = questions[currentQuestionIndex];
+    if (q.especie) currentSpecies = q.especie;
+    updateRestButtonVisibility();
     
     const alreadyAnswered = questionScores[currentQuestionIndex] !== undefined && 
                            questionScores[currentQuestionIndex] !== null &&
@@ -3790,10 +3883,7 @@ function tratamentosCompativeis(q) {
         // ritmo da figura (as questões de identificação não guardam o ritmo sorteado)
         let rm = null;
         if (sp === 3) {
-            if (len===5 && d[0]==='q' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='w') rm = 'a';
-            else if (len===6 && d[0]==='hr' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='q' && d[5]==='h') rm = 'b';
-            else if (len===5 && d[0]==='qr' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='w') rm = 'c';
-            else if (len===7 && d[0]==='qr' && d[1]==='q' && d[2]==='q' && d[3]==='q' && d[4]==='q' && d[5]==='q' && d[6]==='h') rm = 'd';
+            rm = ritmoDoContraponto(userCP, 3);
         } else if (sp === 4) {
             rm = cp._ritmoModelo || cantus._ritmoModelo4 || 'np';
         } else if (sp === 5) {
@@ -3858,6 +3948,7 @@ function checkAnswer(choice, btn, q) {
         }
         
         if (currentModo !== 'desafio' && currentQuestionIndex === questions.length - 1) setTimeout(endExercise, 1200);
+        agendarFimFaseDesafio(msDur);
     } else {
         questionScores[currentQuestionIndex] = 0;
         userAnswers[currentQuestionIndex] = false;
@@ -3875,6 +3966,7 @@ function checkAnswer(choice, btn, q) {
         
         btn.classList.add('wrong');
         if (currentModo !== 'desafio' && currentQuestionIndex === questions.length - 1) setTimeout(endExercise, 1200);
+        agendarFimFaseDesafio(compat.length > 1 ? 6000 : 3500);
     }
 
     document.querySelectorAll('.alt-btn').forEach(b => {
@@ -3887,6 +3979,15 @@ function checkAnswer(choice, btn, q) {
     }
 
     updateNextButtonText();
+}
+// Desafio: depois da última questão (análise/auditiva) da fase, avança sozinho
+// (o botão "⏭ Próxima fase" também funciona). O relógio para enquanto o aluno lê o resultado.
+function agendarFimFaseDesafio(ms) {
+    if (currentModo !== 'desafio' || currentQuestionIndex !== questions.length - 1) return;
+    clearInterval(desafioTimerInterval);
+    clearTimeout(desafioFimFaseTimeout);
+    updateNextButtonText();
+    desafioFimFaseTimeout = setTimeout(() => avancarFaseDesafio(), Math.min(ms, 4000));
 }
 function proceedToNext() {
     ocultarExemploSolucao();
@@ -4131,29 +4232,30 @@ function iniciarEstudo() {
     if (sc) sc.style.display = 'none';
 
     const isUpperVoice = Math.random() > 0.5;
-    let par = null;
-    for (let t = 0; t < 50; t++) {
+    // Na Escrita, o ritmo pedido é sorteado antes e o par é gerado nesse ritmo, para que o
+    // exemplo de solução use o MESMO cantus e o MESMO ritmo da questão.
+    let ritmoModelo = tipo === 'c' ? sortearRitmoModeloParaTratamento(tratamento, sp) : '';
+    let par = null, parOutroRitmo = null;
+    for (let t = 0; t < 50 && !par; t++) {
         const tentativa = gerarParValido(tratamento, isUpperVoice, 20);
-        if (tentativa.success) { par = tentativa; break; }
+        if (!tentativa.success) continue;
+        if (tipo !== 'c' || sp === 2 || ritmoDoContraponto(tentativa.contraponto, sp) === ritmoModelo) par = tentativa;
+        else if (!parOutroRitmo) parOutroRitmo = tentativa;
+    }
+    if (!par && parOutroRitmo) { // ritmo sorteado indisponível: usa o ritmo do par gerado
+        par = parOutroRitmo;
+        ritmoModelo = ritmoDoContraponto(par.contraponto, sp) || ritmoModelo;
     }
     if (!par) { alert('Não foi possível gerar esta questão. Tente outro tratamento.'); return; }
 
-    let contrapontoEsperado = null;
-    if (tipo === 'c') {
-        try {
-            const sol = gerarParValido(tratamento, isUpperVoice, 10);
-            if (sol.success) contrapontoEsperado = sol.contraponto;
-        } catch(e) {}
-    }
+    const contrapontoEsperado = tipo === 'c' ? par.contraponto : null;
 
     let enunciado = '';
-    let ritmoModelo = '';
     if (tipo === 'a') {
         enunciado = `<strong>🔊 Auditiva</strong> — Identifique auditivamente o tratamento de dissonância utilizado:`;
     } else if (tipo === 'b') {
         enunciado = `<strong>👁️ Análise</strong> — Analise a partitura e classifique o tratamento de dissonância:`;
     } else {
-        ritmoModelo = sortearRitmoModeloParaTratamento(tratamento, sp);
         enunciado = buildEnunciadoC(tratamento, sp, ritmoModelo);
     }
 
@@ -4362,6 +4464,8 @@ function iniciarDesafio(fromSave = null) {
 }
 
 function iniciarFaseDesafio() {
+    desafioAvancando = false;
+    clearTimeout(desafioFimFaseTimeout);
     if (desafioFaseIdx >= DESAFIO_FASES.length) {
         encerrarDesafio(true);
         return;
@@ -4420,6 +4524,7 @@ function iniciarFaseDesafio() {
 
 function reiniciarFaseDesafio() {
     clearInterval(desafioTimerInterval);
+    clearTimeout(desafioFimFaseTimeout);
     desafioVidas = 3;
     desafioSequencia = 0;
     atualizarHUD();
@@ -4428,6 +4533,7 @@ function reiniciarFaseDesafio() {
 }
 
 function tempoesgotadoDesafio() {
+    if (!desafioAtivo || desafioAvancando) return;
     desafioSequencia = 0;
     desafioVidas = Math.max(0, desafioVidas - 1);
     atualizarHUD();
@@ -4441,6 +4547,8 @@ function tempoesgotadoDesafio() {
 }
 
 function avancarFaseDesafio() {
+    if (!desafioAtivo || desafioAvancando) return; // evita pular duas fases (clique + avanço automático/tempo esgotado)
+    desafioAvancando = true;
     clearInterval(desafioTimerInterval);
     verificarEmblemas();
     desafioFaseIdx++;
@@ -4465,6 +4573,7 @@ function verificarEmblemas() {
 
 function encerrarDesafio(completo) {
     clearInterval(desafioTimerInterval);
+    clearTimeout(desafioFimFaseTimeout);
     desafioAtivo = false;
     setOpcionaisTravados(false);
     document.getElementById('desafio-hud').classList.remove('active');
@@ -4589,6 +4698,11 @@ function setModo(modo) {
     document.getElementById('estudo-config').style.display  = modo === 'estudo'  ? 'flex' : 'none';
     document.getElementById('treino-config').style.display  = modo === 'treino'  ? 'flex' : 'none';
     document.getElementById('desafio-config').style.display = modo === 'desafio' ? 'flex' : 'none';
+    document.getElementById('ditado-config').style.display  = modo === 'ditado'  ? 'flex' : 'none';
+    const aa = document.getElementById('answers-area');
+    if (aa) aa.style.display = modo === 'ditado' ? 'none' : '';
+    ditadoAtivo = false;
+    if (typeof ditadoAuto !== 'undefined' && ditadoAuto.ativo) pararDitadoAutomatico(false);
     if (modo === 'estudo') populateEstudoTratamentos();
     questions = []; currentQuestionIndex = 0;
     ocultarBotoesClave();
@@ -4605,6 +4719,366 @@ function setModo(modo) {
     const notesListDiv = document.getElementById('notes-list');
     if (notesListDiv) notesListDiv.style.display = 'none';
     drawBlankScore('superior','treble','bass');
+}
+
+// ==================== MODO DITADO ====================
+// Uso em sala de aula: o professor toca questões auditivas, uma a uma, sem mostrar respostas.
+// Ao final, as respostas (com a partitura de cada questão) ficam disponíveis na tela e em PDF.
+let ditadoAtivo = false;
+let ditadoInfo = null;
+const DITADO_MAX_QUESTOES = 20;
+function lerQtdPorEspecie() { // { 2: n, 3: n, 4: n, 5: n }, cada campo limitado a 0–20
+    const qtd = {};
+    document.querySelectorAll('.ditado-qtd-esp').forEach(inp => {
+        let v = parseInt(inp.value, 10);
+        if (isNaN(v)) v = 0;
+        qtd[parseInt(inp.dataset.especie, 10)] = Math.max(0, Math.min(DITADO_MAX_QUESTOES, v));
+    });
+    return qtd;
+}
+function totalQtd(qtd) { return Object.values(qtd).reduce((s, n) => s + n, 0); }
+function composicaoDitado(qtd, sep = ' · ') { // "2ª: 2 · 4ª: 3" (só as espécies usadas)
+    return Object.keys(qtd).filter(e => qtd[e] > 0).map(e => `${e}ª: ${qtd[e]}`).join(sep);
+}
+function habilitarCamposDitado(hab) {
+    document.querySelectorAll('.ditado-qtd-esp').forEach(inp => { inp.disabled = !hab; });
+}
+function iniciarDitado() {
+    const qtdEsp = lerQtdPorEspecie();
+    document.querySelectorAll('.ditado-qtd-esp').forEach(inp => { inp.value = qtdEsp[inp.dataset.especie]; });
+    const total = totalQtd(qtdEsp);
+    if (total < 1 || total > DITADO_MAX_QUESTOES) {
+        alert(`O total de questões deve ficar entre 1 e ${DITADO_MAX_QUESTOES} (atual: ${total}).`);
+        return;
+    }
+
+    currentModo = 'ditado';
+    generateRandomTonality(); // uma tonalidade para todo o ditado
+    let geradas = [];
+    Object.keys(qtdEsp).forEach(e => {
+        const n = qtdEsp[e];
+        if (n <= 0) return;
+        currentSpecies = parseInt(e, 10);
+        const qs = generateQuestions(n, 0, 0);
+        qs.forEach(q => { q.especie = currentSpecies; });
+        if (qs.length < n) console.warn(`⚠️ Ditado: ${e}ª espécie — geradas ${qs.length} de ${n} questões.`);
+        geradas = geradas.concat(qs);
+    });
+    questions = embaralhar(geradas);
+    if (questions.length === 0) { alert('Erro: nenhuma questão foi gerada. Tente novamente.'); return; }
+
+    ditadoAtivo = true;
+    ditadoInfo = { qtdEsp, tom: currentTonalityName, inicio: new Date(), fim: null };
+    currentQuestionIndex = 0;
+    ['ditado-respostas-btn', 'ditado-pdf-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = true; });
+    habilitarCamposDitado(false);
+    const ra = document.getElementById('report-area'); if (ra) ra.classList.remove('show');
+    const sc = document.getElementById('solucao-container'); if (sc) sc.style.display = 'none';
+    pararDitadoAutomatico(false);
+    if (document.getElementById('ditado-auto')?.checked) {
+        const er = document.getElementById('ditado-reps');
+        let reps = parseInt(er?.value, 10);
+        if (isNaN(reps)) reps = 2;
+        reps = Math.max(1, Math.min(5, reps));
+        if (er) er.value = reps;
+        rodarDitadoAutomatico(reps);
+    } else {
+        renderQuestaoDitado();
+    }
+}
+function renderQuestaoDitado() {
+    const q = questions[currentQuestionIndex];
+    if (!q) return;
+    const ultima = currentQuestionIndex === questions.length - 1;
+    const qt = document.getElementById('question-text');
+    if (qt) qt.innerHTML = 'Ouça o contraponto e <strong>anote no caderno</strong> o tratamento de dissonância utilizado.';
+    const pi = document.getElementById('progress-info');
+    if (pi) pi.innerHTML = `🎧 Ditado — Questão <strong>${currentQuestionIndex + 1}</strong> de <strong>${questions.length}</strong> | Tom: <strong>${currentTonalityName}</strong>`;
+    drawBlankScore(q.cantusPosition, q.cantusClef, q.contraClef);
+    ocultarBotoesClave();
+    ['virtual-piano', 'notes-list', 'answers-area'].forEach(id => { const d = document.getElementById(id); if (d) d.style.display = 'none'; });
+    if (ditadoAuto.ativo) { // reprodução automática: o próprio programa conduz o ditado
+        const pbA = document.getElementById('play-btn'); if (pbA) pbA.disabled = true;
+        const nbA = document.getElementById('next-btn'); if (nbA) { nbA.disabled = true; nbA.innerHTML = '⏯ Automático'; }
+        return;
+    }
+    const nb = document.getElementById('next-btn');
+    const rotulo = ultima ? '🏁 Concluir' : '⏩ Próxima';
+    const liberarProxima = () => { if (nb) { nb.disabled = false; nb.innerHTML = rotulo; } };
+    if (nb) {
+        nb.onclick = proximaQuestaoDitado;
+        if (q.ouvida) liberarProxima();
+        else { nb.disabled = true; nb.innerHTML = rotulo + ' <small>(ouça primeiro)</small>'; }
+    }
+    const pb = document.getElementById('play-btn');
+    if (pb) {
+        pb.disabled = false;
+        pb.onclick = async () => {
+            activateAudio();
+            const idx = currentQuestionIndex;
+            const duracao = await playScore(q.cantus, q.contraponto);
+            if (!duracao || q.ouvida) return; // nada tocou (ex.: amostras carregando) ou já liberada
+            setTimeout(() => {               // libera ao final da 1ª execução completa
+                q.ouvida = true;
+                if (ditadoAtivo && currentQuestionIndex === idx) liberarProxima();
+            }, duracao * 1000);
+        };
+    }
+}
+// ---------- Reprodução automática do ditado ----------
+const DITADO_PAUSA_ANUNCIO   = 1000; // entre o anúncio ("questão N") e a 1ª execução
+const DITADO_PAUSA_EXTRA_QUESTAO = 3000; // somado à pausa entre repetições, na troca de questão
+function pausaRepeticaoDitado() { // lida da barra a cada pausa: ajustes durante o ditado valem na hora
+    const v = parseInt(document.getElementById('ditado-pausa')?.value, 10);
+    return (isNaN(v) ? 3 : Math.min(10, Math.max(1, v))) * 1000;
+}
+(function () {
+    const barra = document.getElementById('ditado-pausa'), rot = document.getElementById('ditado-pausa-valor');
+    if (barra && rot) barra.addEventListener('input', () => { rot.textContent = barra.value + ' s'; });
+})();
+// ---------- Tempo previsto do ditado automático ----------
+// Reproduz a mesma sequência de esperas de rodarDitadoAutomatico:
+//   por questão: anúncio + DITADO_PAUSA_ANUNCIO + reps × execução + (reps−1) × pausa
+//   entre questões: pausa + DITADO_PAUSA_EXTRA_QUESTAO
+const DITADO_DUR_CANTUS = 4.0;   // cantus firmus = 2 semibreves de 2 s (generateCantusFirmus)
+const DITADO_DUR_ANUNCIO_PADRAO = 1.0;
+const duracaoAnuncio = {};       // n → segundos, lido dos metadados dos arquivos questao-NN.mp3
+(function () {
+    for (let n = 1; n <= DITADO_MAX_QUESTOES; n++) {
+        try {
+            const a = new Audio();
+            a.preload = 'metadata';
+            a.onloadedmetadata = () => { if (isFinite(a.duration)) { duracaoAnuncio[n] = a.duration; atualizarResumoDitado(); } };
+            a.src = `./audios/ditado/questao-${String(n).padStart(2, '0')}.mp3`;
+        } catch (e) {}
+    }
+})();
+function duracaoExecucaoDitado() { // segundos que tocarQuestaoAuto espera por execução
+    const instr = document.getElementById('instrument-select')?.value || 'piano';
+    let dur = DITADO_DUR_CANTUS;
+    if (isSampler(instr) && !isFileProtocol) dur += INSTRUMENTOS_AMOSTRAS[instr].sobreposicao || 0;
+    const ms = Math.ceil(dur * 1000) + 200;
+    return Math.ceil(ms / 100) / 10; // esperaDitado conta em passos de 100 ms
+}
+// tempo restante (s) a partir da execução 'rep' da questão 'idx' (0-based); padrão = ditado inteiro
+function tempoDitadoAuto(n, reps, pausaS, idx = 0, rep = 0) {
+    const exec = duracaoExecucaoDitado();
+    let t = 0;
+    for (let i = idx; i < n; i++) {
+        const r0 = (i === idx && rep > 0) ? rep : 0; // rep = 0: inclui o anúncio
+        if (r0 === 0) t += (duracaoAnuncio[i + 1] ?? DITADO_DUR_ANUNCIO_PADRAO) + DITADO_PAUSA_ANUNCIO / 1000;
+        const execs = r0 === 0 ? reps : reps - r0 + 1;
+        t += execs * exec + (execs - 1) * pausaS;
+        if (i < n - 1) t += pausaS + DITADO_PAUSA_EXTRA_QUESTAO / 1000;
+    }
+    return t;
+}
+function formatarDuracao(seg) {
+    const s = Math.round(seg), m = Math.floor(s / 60), r = s % 60;
+    return m > 0 ? `${m} min ${String(r).padStart(2, '0')} s` : `${r} s`;
+}
+function atualizarResumoDitado() {
+    const qtd = lerQtdPorEspecie(), total = totalQtd(qtd);
+    const tt = document.getElementById('ditado-total');
+    if (tt) {
+        const fora = total < 1 || total > DITADO_MAX_QUESTOES;
+        tt.textContent = `Total: ${total}` + (fora ? ` (1–${DITADO_MAX_QUESTOES})` : '');
+        tt.style.color = fora ? '#e57373' : '#e0e0e0';
+    }
+    const el = document.getElementById('ditado-tempo');
+    if (!el) return;
+    let reps = parseInt(document.getElementById('ditado-reps')?.value, 10);
+    reps = isNaN(reps) ? 2 : Math.max(1, Math.min(5, reps));
+    const auto = !!document.getElementById('ditado-auto')?.checked;
+    const n = Math.min(total, DITADO_MAX_QUESTOES);
+    el.textContent = n > 0 ? `⏱ Duração${auto ? '' : ' (se automático)'}: ~${formatarDuracao(tempoDitadoAuto(n, reps, pausaRepeticaoDitado() / 1000))}` : '⏱ Duração: —';
+    el.style.color = auto ? '#e0e0e0' : '#9a9a9a';
+}
+['ditado-reps', 'ditado-pausa', 'ditado-auto', 'instrument-select'].forEach(id => {
+    const e = document.getElementById(id);
+    if (e) { e.addEventListener('input', atualizarResumoDitado); e.addEventListener('change', atualizarResumoDitado); }
+});
+document.querySelectorAll('.ditado-qtd-esp').forEach(inp => inp.addEventListener('input', atualizarResumoDitado));
+atualizarResumoDitado();
+const ditadoAuto = { ativo: false, pausado: false, sessao: 0 };
+function ditadoInterrompido(sessao) { return !ditadoAuto.ativo || ditadoAuto.sessao !== sessao; }
+async function esperaDitado(ms, sessao) { // espera respeitando pausa e interrupção
+    let restante = ms;
+    while (restante > 0) {
+        if (ditadoInterrompido(sessao)) throw 'parado';
+        await new Promise(r => setTimeout(r, Math.min(100, restante)));
+        if (!ditadoAuto.pausado) restante -= 100;
+    }
+    while (ditadoAuto.pausado) {
+        if (ditadoInterrompido(sessao)) throw 'parado';
+        await new Promise(r => setTimeout(r, 100));
+    }
+    if (ditadoInterrompido(sessao)) throw 'parado';
+}
+function anunciarQuestao(n) { // toca "questão N" (gravação); se falhar, usa a voz do navegador
+    return new Promise(resolve => {
+        let feito = false, falhou = false;
+        const fim = () => { if (!feito) { feito = true; resolve(); } };
+        const sintetizar = () => {
+            if (falhou || feito) return; falhou = true;
+            try {
+                if (!window.speechSynthesis) return fim();
+                const u = new SpeechSynthesisUtterance('Questão ' + n);
+                u.lang = 'pt-BR'; u.onend = fim; u.onerror = fim;
+                speechSynthesis.speak(u);
+            } catch (e) { fim(); }
+        };
+        try {
+            const a = new Audio(`./audios/ditado/questao-${String(n).padStart(2, '0')}.mp3`);
+            a.onended = fim;
+            a.onerror = sintetizar;
+            const pr = a.play();
+            if (pr && pr.catch) pr.catch(sintetizar);
+        } catch (e) { sintetizar(); }
+        setTimeout(fim, 6000); // segurança: nunca trava o ditado
+    });
+}
+async function tocarQuestaoAuto(q, sessao) { // toca uma vez e espera o fim; tenta de novo se as amostras ainda carregam
+    for (let t = 0; t < 30; t++) {
+        const dur = await playScore(q.cantus, q.contraponto);
+        if (dur) { await esperaDitado(Math.ceil(dur * 1000) + 200, sessao); return; }
+        await esperaDitado(1000, sessao);
+    }
+}
+async function rodarDitadoAutomatico(reps) {
+    const sessao = ++ditadoAuto.sessao;
+    ditadoAuto.ativo = true; ditadoAuto.pausado = false;
+    atualizarBotoesAuto();
+    await activateAudio();
+    try {
+        for (let i = currentQuestionIndex; i < questions.length; i++) {
+            currentQuestionIndex = i;
+            renderQuestaoDitado();
+            const q = questions[i];
+            await esperaDitado(0, sessao);
+            await anunciarQuestao(i + 1);
+            await esperaDitado(DITADO_PAUSA_ANUNCIO, sessao);
+            for (let r = 1; r <= reps; r++) {
+                const pi = document.getElementById('progress-info');
+                if (pi) pi.innerHTML = `🎧 Ditado automático — Questão <strong>${i + 1}</strong> de <strong>${questions.length}</strong> | execução ${r} de ${reps} | Tom: <strong>${currentTonalityName}</strong> | ⏱ restam ~${formatarDuracao(tempoDitadoAuto(questions.length, reps, pausaRepeticaoDitado() / 1000, i, r))}`;
+                await tocarQuestaoAuto(q, sessao);
+                q.ouvida = true;
+                if (r < reps) await esperaDitado(pausaRepeticaoDitado(), sessao);
+            }
+            if (i < questions.length - 1) await esperaDitado(pausaRepeticaoDitado() + DITADO_PAUSA_EXTRA_QUESTAO, sessao);
+        }
+        ditadoAuto.ativo = false;
+        atualizarBotoesAuto();
+        concluirDitado();
+    } catch (e) {
+        if (e !== 'parado') { console.warn('Ditado automático interrompido por erro:', e); pararDitadoAutomatico(true); }
+    }
+}
+function pararDitadoAutomatico(voltarAoManual = true) {
+    const estavaAtivo = ditadoAuto.ativo;
+    ditadoAuto.ativo = false; ditadoAuto.pausado = false; ditadoAuto.sessao++;
+    atualizarBotoesAuto();
+    if (voltarAoManual && estavaAtivo && ditadoAtivo) renderQuestaoDitado(); // segue no controle manual, na questão atual
+}
+function alternarPausaDitado() {
+    if (!ditadoAuto.ativo) return;
+    ditadoAuto.pausado = !ditadoAuto.pausado;
+    atualizarBotoesAuto();
+}
+function atualizarBotoesAuto() {
+    const bp = document.getElementById('ditado-pausa-btn'), bs = document.getElementById('ditado-parar-btn');
+    if (bp) { bp.style.display = ditadoAuto.ativo ? '' : 'none'; bp.innerHTML = ditadoAuto.pausado ? '▶ CONTINUAR' : '⏸ PAUSAR'; }
+    if (bs) bs.style.display = ditadoAuto.ativo ? '' : 'none';
+    const st = document.getElementById('ditado-start-btn'); if (st) st.disabled = ditadoAuto.ativo;
+}
+function proximaQuestaoDitado() {
+    if (!ditadoAtivo) return;
+    if (!questions[currentQuestionIndex]?.ouvida) return; // só avança depois de ouvir ao menos uma vez
+    if (currentQuestionIndex + 1 < questions.length) { currentQuestionIndex++; renderQuestaoDitado(); }
+    else concluirDitado();
+}
+function partituraPNG(q) { // desenha a questão num canvas à parte e devolve a imagem (PNG, fundo branco)
+    const cv = document.createElement('canvas');
+    drawScore(q.cantus, q.contraponto, q.cantusPosition, q.cantusClef, q.contraClef, cv);
+    const out = document.createElement('canvas');
+    out.width = cv.width; out.height = cv.height;
+    const c2 = out.getContext('2d');
+    c2.fillStyle = '#ffffff'; c2.fillRect(0, 0, out.width, out.height);
+    c2.drawImage(cv, 0, 0);
+    return { src: out.toDataURL('image/png'), w: out.width, h: out.height };
+}
+function concluirDitado() {
+    ditadoAtivo = false;
+    ditadoInfo.fim = new Date();
+    questions.forEach(q => { q.imagem = partituraPNG(q); });
+    drawBlankScore('superior', 'treble', 'bass'); // devolve o desenho ao canvas principal
+    const qt = document.getElementById('question-text');
+    if (qt) qt.innerHTML = '✅ <strong>Ditado completo!</strong> Use <strong>📋 Respostas</strong> ou <strong>📄 PDF</strong> para ver as respostas.';
+    const pi = document.getElementById('progress-info');
+    if (pi) pi.innerHTML = `✅ Ditado completo — ${questions.length} questões (${composicaoDitado(ditadoInfo.qtdEsp)}) | Tom: <strong>${ditadoInfo.tom}</strong>`;
+    const pb = document.getElementById('play-btn'); if (pb) pb.disabled = true;
+    const nb = document.getElementById('next-btn'); if (nb) { nb.disabled = true; nb.innerHTML = '⏩ Próxima'; }
+    ['ditado-respostas-btn', 'ditado-pdf-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = false; });
+    habilitarCamposDitado(true);
+}
+function posicaoCF(q) { return q.cantusPosition === 'superior' ? 'cantus firmus na voz superior' : 'cantus firmus na voz inferior'; }
+function mostrarRespostasDitado() {
+    if (!ditadoInfo || !ditadoInfo.fim) return;
+    const rc = document.getElementById('report-content');
+    if (!rc) return;
+    const nome = document.getElementById('student-name')?.value.trim();
+    const itens = questions.map((q, i) => `
+        <div style="background:#1a1a1a; border-radius:8px; padding:12px 16px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+                <span style="font-weight:bold; color:#3a6ea5; font-size:1.1em;">Q${i + 1}</span>
+                <span style="color:#e0e0e0; background:#2a2a2a; border-radius:4px; padding:1px 8px; font-size:13px;">${q.especie}ª espécie</span>
+                <span style="font-weight:bold; color:#e0e0e0;">${q.tratamento}</span>
+                <span style="color:#9a9a9a; font-size:13px;">(${posicaoCF(q)})</span>
+                <button class="secondary ditado-ouvir" data-idx="${i}" style="padding:4px 12px; font-size:13px; margin-left:auto;">🔊 Ouvir</button>
+            </div>
+            <img src="${q.imagem.src}" alt="Partitura da questão ${i + 1}" style="max-width:100%; background:#fff; border-radius:5px; display:block;">
+        </div>`).join('');
+    rc.innerHTML = `
+        <div style="background:#1a1a1a; border-radius:10px; padding:16px 24px; margin-bottom:16px; border-left:5px solid #3a6ea5;">
+            <div style="font-size:1.4em; font-weight:bold; color:#e0e0e0;">🎧 Ditado — respostas</div>
+            <div style="color:#9a9a9a; margin-top:4px; font-size:13px;">
+                ${nome ? nome + ' &nbsp;|&nbsp; ' : ''}Espécies — ${composicaoDitado(ditadoInfo.qtdEsp)} &nbsp;|&nbsp; Tom: ${ditadoInfo.tom}
+                &nbsp;|&nbsp; ${questions.length} questões &nbsp;|&nbsp; ${ditadoInfo.inicio.toLocaleString()}
+            </div>
+        </div>
+        ${itens}`;
+    rc.querySelectorAll('.ditado-ouvir').forEach(b => {
+        b.onclick = () => { const q = questions[parseInt(b.dataset.idx, 10)]; activateAudio(); playScore(q.cantus, q.contraponto); };
+    });
+    const ra = document.getElementById('report-area');
+    if (ra) { ra.classList.add('show'); ra.scrollIntoView({ behavior: 'smooth' }); }
+}
+function exportarPDFDitado() {
+    if (!ditadoInfo || !ditadoInfo.fim) return;
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const L = pdf.internal.pageSize.getWidth(), A = pdf.internal.pageSize.getHeight(), M = 15;
+    const nome = document.getElementById('student-name')?.value.trim();
+    let y = M;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(16);
+    pdf.text('Ditado de tratamentos de dissonância - respostas', M, y + 5); y += 12;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
+    pdf.text(`${nome ? nome + '  |  ' : ''}Espécies - ${composicaoDitado(ditadoInfo.qtdEsp, ', ')}  |  Tom: ${ditadoInfo.tom}  |  ${questions.length} questões  |  ${ditadoInfo.inicio.toLocaleString()}`, M, y); y += 4;
+    pdf.setDrawColor(58, 110, 165); pdf.line(M, y, L - M, y); y += 7;
+    const ALT_MAX = 52, LARG_MAX = L - 2 * M;
+    questions.forEach((q, i) => {
+        let h = ALT_MAX, w = h * q.imagem.w / q.imagem.h;
+        if (w > LARG_MAX) { w = LARG_MAX; h = w * q.imagem.h / q.imagem.w; }
+        if (y + 8 + h > A - M) { pdf.addPage(); y = M; }
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12);
+        pdf.text(`Q${i + 1} - ${q.especie}ª esp. - ${q.tratamento}`, M, y + 4);
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9);
+        pdf.text(`(${posicaoCF(q)})`, L - M, y + 4, { align: 'right' });
+        pdf.addImage(q.imagem.src, 'PNG', M, y + 6, w, h);
+        y += 6 + h + 6;
+    });
+    const usadas = Object.keys(ditadoInfo.qtdEsp).filter(e => ditadoInfo.qtdEsp[e] > 0);
+    pdf.save(`ditado_${usadas.length === 1 ? usadas[0] + 'a_especie' : 'misto'}_${Date.now()}.pdf`);
 }
 
 // ==================== INICIALIZAÇÃO ====================
@@ -4700,6 +5174,12 @@ const drsb = document.getElementById('desafio-reset-btn'); if (drsb) drsb.onclic
 };
 const dretb = document.getElementById('desafio-retomar-btn'); if (dretb) dretb.onclick = retomarDesafio;
 
+const ditsb = document.getElementById('ditado-start-btn'); if (ditsb) ditsb.onclick = iniciarDitado;
+const ditrb = document.getElementById('ditado-respostas-btn'); if (ditrb) ditrb.onclick = mostrarRespostasDitado;
+const ditpb = document.getElementById('ditado-pdf-btn'); if (ditpb) ditpb.onclick = exportarPDFDitado;
+const ditpa = document.getElementById('ditado-pausa-btn'); if (ditpa) ditpa.onclick = alternarPausaDitado;
+const ditst = document.getElementById('ditado-parar-btn'); if (ditst) ditst.onclick = () => pararDitadoAutomatico(true);
+
 function updateRestButtonVisibility() {
     const restBtn = document.getElementById('rest-btn');
     const restQrBtn = document.getElementById('rest-qr-btn');
@@ -4734,7 +5214,7 @@ if (isFileProtocol) {
 } else {
     setAudioStatus("🎧 Clique em qualquer botão para ativar o áudio");
 }
-console.log('✅ Sistema de Contraponto carregado - v26.10.23.2');
+console.log('✅ Sistema de Contraponto carregado - v26.11.30.1');
 </script>
 </body>
 </html>
